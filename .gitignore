@@ -1,0 +1,23 @@
+# Окружение и секреты
+.env
+.venv/
+venv/
+__pycache__/
+
+# Локальные веса моделей и кэш
+*.gguf
+*.bin
+*.safetensors
+*.pt
+*.onnx
+models/
+huggingface_cache/
+
+# Сгенерированные и загруженные медиафайлы
+outputs/
+uploads/
+*.mp4
+*.mp3
+*.wav
+*.png
+*.jpg
