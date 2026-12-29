@@ -3,7 +3,7 @@
 .venv/
 venv/
 __pycache__/
-
+detailed_architecture.md
 # Локальные веса моделей и кэш
 *.gguf
 *.bin

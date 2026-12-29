@@ -3,12 +3,12 @@ import base64
 from openai import OpenAI
 
 client = OpenAI(
-    base_url="http://100.104.121.46:11434/v1",
+    base_url="http://ml:11434/v1",
     api_key="ollama",
     timeout=120
 )
 
-with open("data/image.jpg", "rb") as file:
+with open("image.jpg", "rb") as file:
     image = base64.b64encode(file.read()).decode("utf-8")
 
 response = client.chat.completions.create(

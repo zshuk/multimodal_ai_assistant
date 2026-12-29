@@ -1,38 +1,134 @@
-# Multimodal AI Assistant & Real-Time Computer Use Agent
+# Multimodal AI Assistant & Computer Use Agent
 
-Локальный мультимодальный ИИ-ассистент с поддержкой текста, изображений, аудио, видео и управлением компьютером в реальном времени.
+**Self-hosted AI · Agent Harness · Tool Calling · RAG · Computer Use**
 
-Основной упор сделан на модульную архитектуру, собственный **Agent Harness**, нативный **Tool Calling**, **мультимодальный RAG** и взаимодействие между клиентом на **Windows** и **GPU-сервером**.
+Мультимодальный AI-ассистент с поддержкой текста, изображений, аудио и видео, работы с пользовательскими документами и интерактивного взаимодействия с компьютером.
+
+Проект ориентирован на разработку полноценного AI-приложения с собственной агентской архитектурой, поддержкой локальных и облачных моделей, безопасным выполнением инструментов и возможностью дальнейшего масштабирования.
+
+> **Status:** In Development — проект находится на этапе разработки. Представленная архитектура является целевой.
 
 ---
 
-## Архитектура системы
+## Основные возможности
 
-Проект организован как монорепозиторий и разделён на два независимых узла, взаимодействующих по протоколам HTTP/SSE и WebSockets поверх Tailscale, а также общий слой контрактов данных:
+- **Multimodal Chat** — текстовый чат, анализ изображений, обработка аудио и видео, голосовое взаимодействие.
+- **Agent Harness** — собственный агентский цикл, нативный Tool Calling, Structured Outputs, управление контекстом и состоянием.
+- **Document RAG** — загрузка документов, семантический поиск и генерация ответов на основе пользовательской базы знаний со ссылками на источники.
+- **Multi-provider Support** — поддержка локальных моделей через Ollama и облачных моделей через OpenRouter.
+- **Computer Use** — анализ экрана, управление мышью и клавиатурой, выполнение многошаговых задач.
+- **Skydive-inspired Mode** — перспективный режим визуального и голосового сопровождения пользователя с экранными подсказками в реальном времени.
 
-```text
-[ Windows Laptop ]                          [ GPU Server (Linux) ]
-┌───────────────────────────┐   Tailscale   ┌─────────────────────────────────┐
-│      Desktop Agent        │◄─────────────►│        FastAPI Backend          │
-│ - Screen Capture (mss)    │  WebSockets / │ - Agent Harness & Router        │
-│ - Audio Stream (Mic/TTS)  │   HTTP SSE    │ - Tool Calling Engine           │
-│ - Input Executor (pynput) │               │ - Multimodal RAG (ChromaDB)     │
-│ - Screen Overlay (PyQt6)  │               │ - Media Pipeline (Whisper/FFmpeg)│
-└───────────────────────────┘               └────────────────┬────────────────┘
-                                                             │ localhost:11434
-                                                             ▼
-                                            ┌─────────────────────────────────┐
-                                            │         Ollama Runtime          │
-                                            │ - Chat LLM (Qwen2.5 / Llama 3.1)│
-                                            │ - Vision (Qwen2.5-VL)           │
-                                            │ - Embeddings (bge-m3)           │
-                                            └─────────────────────────────────┘
+---
+
+## Архитектура
+
+Проект организован как монорепозиторий с разделением клиентской логики, серверной оркестрации, inference и хранения данных.
+
+```mermaid
+flowchart TD
+    subgraph Client["Windows Desktop Client"]
+        UI["Chat UI"]
+        Capture["Screen & Audio Capture"]
+        Executor["Computer Use Executor"]
+        Overlay["Screen Overlay"]
+    end
+
+    subgraph Backend["Application Backend — FastAPI"]
+        API["REST / SSE / WebSocket"]
+        Harness["Agent Harness & Tool Calling"]
+        Media["Media Pipeline"]
+        RAG["Document RAG"]
+        Providers["AI Provider Layer"]
+    end
+
+    subgraph Inference["AI Inference"]
+        Ollama["Ollama — LLM / VLM / Embeddings"]
+        Audio["Whisper / TTS"]
+        Cloud["OpenRouter / Cloud APIs"]
+    end
+
+    subgraph Storage["Data & Storage"]
+        PG["PostgreSQL + pgvector"]
+        Redis["Redis"]
+        S3["Object Storage"]
+    end
+
+    Client <-->|HTTP / SSE / WebSocket| API
+    API --> Harness
+    API --> Media
+    Harness --> Providers
+    Harness --> RAG
+    RAG --> Providers
+    Providers --> Ollama
+    Providers --> Cloud
+    Media --> Audio
+    RAG --> PG
+    Backend --> Storage
 ```
 
-### Принцип разделения ответственности
-1. **`backend/` (разворачивается на GPU-сервере):** Ядро оркестрации на FastAPI. Находится рядом с Ollama на одной машине для минимизации сетевых задержек при работе с LLM, векторной базой и тяжёлыми медиа-пайплайнами (транскрибация Whisper, обработка кадров видео, генерация речи).
-2. **`desktop_agent/` (запускается на Windows):** Лёгкий клиентский агент для режима Computer Use (Skydive-режим). Захватывает видеопоток экрана и звук с микрофона, передаёт их на сервер по WebSocket, исполняет команды управления мышью/клавиатурой и отрисовывает прозрачный оверлей с подсказками поверх окон Windows.
-3. **`shared/`:** Единые Pydantic-схемы сообщений и контракты взаимодействия между клиентом и сервером.
+### Разделение ответственности
+
+| Компонент | Ответственность |
+|---|---|
+| Desktop Client | Интерфейс чата, захват экрана и звука, отображение ответов, выполнение разрешённых действий |
+| Application Backend | Бизнес-логика, обработка файлов, Agent Harness, Tool Calling, RAG, управление сессиями |
+| Inference Layer | Выполнение AI-моделей, генерация текста, анализ изображений, распознавание и синтез речи |
+| Data Layer | История диалогов, пользовательские данные, embeddings, документы и медиафайлы |
+
+### Развёртывание и масштабирование
+
+На этапе разработки backend запускается локально на Windows и взаимодействует с удалённым GPU-сервером через Tailscale.
+
+В дальнейшем backend может быть развёрнут непосредственно на Linux-сервере рядом с inference-сервисами для сокращения сетевых задержек.
+
+Архитектура предусматривает возможность независимого масштабирования backend, inference-сервисов, фоновых обработчиков и хранилищ данных.
+
+Для первоначального развёртывания используется Docker Compose.
+
+---
+
+## Технологический стек
+
+| Область | Технологии |
+|---|---|
+| Language | Python 3.12 |
+| Backend | FastAPI, Uvicorn, Pydantic v2 |
+| AI Integration | OpenAI SDK, HTTPX, Ollama, OpenRouter |
+| Agent Architecture | Custom Agent Harness, Native Tool Calling |
+| Database | PostgreSQL, SQLAlchemy, Alembic |
+| Vector Search | pgvector |
+| Cache & Background Tasks | Redis, Celery |
+| File Storage | S3-compatible storage / MinIO |
+| Document RAG | PyMuPDF, python-docx, Docling |
+| Media Processing | Pillow, OpenCV, FFmpeg |
+| Speech | faster-whisper, Piper / Kokoro |
+| Desktop Application | PyQt6 |
+| Computer Use | mss, pynput, pyautogui |
+| Communication | REST, SSE, WebSocket |
+| Real-Time Media | WebRTC — planned |
+| Testing & Evaluations | pytest, AI Evaluations |
+| Infrastructure | Docker, Docker Compose, Tailscale |
+| CI/CD & Observability | GitHub Actions, OpenTelemetry |
+
+---
+
+## AI Models
+
+Приложение не привязано к конкретной модели или inference runtime.
+
+| Задача | Начальная конфигурация |
+|---|---|
+| Text Generation | Qwen3.5 9B |
+| Vision | Qwen3.5 9B |
+| Tool Calling | Qwen3.5 9B |
+| Reasoning | DeepSeek R1 |
+| Embeddings | nomic-embed-text / bge-m3 |
+| Speech-to-Text | Whisper |
+| Text-to-Speech | Piper / Kokoro |
+| Image Generation | FLUX / Stable Diffusion — planned |
+
+Выбор моделей может изменяться на основе результатов тестирования качества, производительности и потребления ресурсов.
 
 ---
 
@@ -40,110 +136,182 @@
 
 ```text
 multimodal-ai-assistant/
-├── backend/                     # Серверная часть (FastAPI + логика ИИ на GPU-сервере)
+├── backend/
 │   ├── app/
-│   │   ├── api/                 # HTTP (SSE) и WebSocket эндпоинты
-│   │   ├── core/                # Конфигурация (Pydantic Settings), клиент Ollama, логгер
-│   │   ├── harness/             # Агентский цикл (ReAct / loop), роутер модальностей, лимиты шагов
-│   │   ├── tools/               # Инструменты (Tool Calling): поиск, код, генерация, desktop-actions
-│   │   ├── rag/                 # Парсинг документов/медиа, чанкинг, векторная БД (ChromaDB)
-│   │   ├── media/               # STT (faster-whisper), TTS, обработка фото и видео (FFmpeg)
-│   │   └── main.py              # Точка входа FastAPI
-│   ├── tests/                   # Unit- и интеграционные тесты
-│   └── requirements.txt         # Зависимости сервера
+│   │   ├── api/          # REST, SSE, WebSocket endpoints
+│   │   ├── core/         # Configuration, logging, exceptions
+│   │   ├── providers/    # Ollama, OpenRouter, provider abstraction
+│   │   ├── harness/      # Agent loop, routing, context, state
+│   │   ├── tools/        # Tool registry and execution
+│   │   ├── rag/          # Document ingestion and retrieval
+│   │   ├── media/        # Image, audio and video processing
+│   │   ├── storage/      # Database and object storage
+│   │   ├── sessions/     # Session management
+│   │   ├── security/     # Authentication and policies
+│   │   ├── workers/      # Background processing
+│   │   └── main.py
+│   ├── migrations/
+│   └── tests/
 │
-├── desktop_agent/               # Локальный клиент для Windows (Computer Use)
-│   ├── capture/                 # Потоковый захват экрана (mss) и микрофона
-│   ├── executor/                # Исполнитель действий мыши/клавиатуры (pynput) + Safety Guard
-│   ├── overlay/                 # Прозрачный оверлей поверх окон Windows (PyQt6)
-│   ├── client.py                # WebSocket-клиент для связи с FastAPI в реальном времени
-│   └── requirements.txt         # Зависимости клиента Windows
+├── desktop_agent/
+│   ├── ui/               # Desktop chat interface
+│   ├── capture/          # Screen and microphone capture
+│   ├── executor/         # Mouse and keyboard actions
+│   ├── overlay/          # Visual guidance
+│   ├── playback/         # Audio playback
+│   ├── safety/           # Local safety guard
+│   ├── transport/        # HTTP and WebSocket clients
+│   └── main.py
 │
-├── shared/                      # Общие Pydantic-схемы и контракты (JSON / WebSocket)
-│   └── schemas.py
-│
-├── data/                        # Локальное хранилище (в .gitignore: векторная БД, кэш, медиа)
-├── .env.example                 # Шаблон переменных окружения
-├── .gitignore                   # Исключения для весов моделей, venv, секретов и медиафайлов
-├── LICENSE                      # MIT License
-└── README.md                    # Документация и архитектурный манифест проекта
+├── shared/               # Shared Pydantic schemas and contracts
+├── evaluations/          # AI benchmarks and evaluation datasets
+├── infra/                # Docker and deployment configuration
+├── docs/                 # Technical documentation
+├── scripts/
+├── .env.example
+├── .gitignore
+├── pyproject.toml
+├── LICENSE
+└── README.md
 ```
 
 ---
 
-## Технологический стек
+## Computer Use & Skydive-inspired Mode
 
-* **Backend & API:** Python 3.12, FastAPI, Uvicorn, Pydantic v2, HTTPX / OpenAI SDK (совместимость с Ollama)
-* **LLM & Inference:** Ollama (GPU-сервер с 24 ГБ VRAM)
-* **Agent Architecture:** Custom Python Agent Harness (управление состоянием, структурированный вывод, защита от зацикливания), нативный Tool Calling
-* **RAG & Storage:** ChromaDB (локальное персистентное хранилище), модели эмбеддингов `bge-m3` / `nomic-embed-text`
-* **Audio & Video Pipeline:** `faster-whisper` (Speech-to-Text), локальный TTS (Kokoro / Piper), FFmpeg, OpenCV
-* **Windows Desktop Agent:** `mss` (высокоскоростной захват экрана), `pynput` / `pyautogui` (управление вводом), `PyQt6` (экранный оверлей)
----
+В проекте предусмотрены два направления взаимодействия с компьютером.
 
-## Быстрый старт
+### Computer Use
 
-### 1. Развёртывание Backend на GPU-сервере (Linux)
-На сервере разворачивается основная логика, RAG и подключение к локальному инстансу Ollama:
+Агент анализирует скриншоты, определяет необходимые действия, вызывает инструменты управления мышью и клавиатурой и проверяет результаты их выполнения.
 
-```bash
-git clone https://github.com<YOUR_USERNAME>/multimodal-ai-assistant.git
-cd multimodal-ai-assistant
-cp .env.example .env
+### Skydive-inspired Mode
 
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.txt
+Интерактивный мультимодальный помощник, наблюдающий за экраном и сопровождающий пользователя во время работы.
 
-# Запуск FastAPI
-uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
-```
-Интерактивная документация Swagger UI будет доступна по адресу: `http://<SERVER_IP>:8000/docs`.
+Предусматриваются три режима:
 
-### 2. Настройка и запуск Desktop Agent на Windows
-На рабочем ноутбуке устанавливаются только лёгкие зависимости для захвата экрана, звука и управления вводом:
+- **Observe** — анализ происходящего на экране без управления компьютером.
+- **Guide** — голосовые инструкции, экранные подсказки и выделение элементов интерфейса.
+- **Act** — выполнение разрешённых пользователем действий.
 
-```powershell
-git clone https://github.com<YOUR_USERNAME>/multimodal-ai-assistant.git
-cd multimodal-ai-assistant
-copy .env.example .env
-
-
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r desktop_agent/requirements.txt
-
-python desktop_agent/client.py
-```
+Для снижения задержек и нагрузки предусматриваются адаптивный захват экрана, обнаружение изменений кадров, потоковая обработка аудио и ограничение частоты обращений к VLM.
 
 ---
 
-## Конфигурация (`.env`)
+## Security & Privacy
 
-Основные параметры окружения (шаблон находится в `.env.example`):
+- Явная активация захвата экрана и микрофона.
+- Независимый Safety Guard на стороне Windows-клиента.
+- Валидация аргументов инструментов.
+- Подтверждение критических и необратимых действий.
+- Аварийная остановка и отмена агентских сессий.
+- Защита от prompt injection.
+- Изоляция пользовательских данных.
+- Отсутствие сохранения экранного и аудиопотока по умолчанию.
+- Аутентификация и авторизация клиентских подключений.
 
-
-
-## Дорожная карта разработки (Roadmap)
-
-- [ ] **Этап 1 (Core & Chat):** FastAPI бэкенд, интеграция с Ollama, потоковый текстовый чат (SSE) и переключение моделей
-- [ ] **Этап 2 (Agent Harness & Tool Calling):** Собственный цикл выполнения агента, валидация JSON-схем и базовые Python-инструменты
-- [ ] **Этап 3 (Multimodal I/O):** Анализ изображений (Vision), голосовой ввод (`faster-whisper`) и синтез речи (TTS)
-- [ ] **Этап 4 (Multimodal RAG):** Индексация документов, аудиозаписей и видео с привязкой к таймкодам в векторную БД
-- [ ] **Этап 5 (Real-Time Computer Use / Skydive Mode):** Потоковый захват экрана Windows по WebSocket, управление курсором/клавиатурой, экранный оверлей подсказок и механизмы безопасности
-
----
-
-## Безопасность в режиме Computer Use
-
-Поскольку агент в режиме управления компьютером получает доступ к экрану и устройствам ввода Windows, в архитектуру заложены обязательные защитные барьеры (Guardrails):
-* **Явная активация:** Захват экрана и управление вводом работают только во время активной сессии, запущенной пользователем.
-* **Мгновенный перехват управления (Override):** Любое физическое движение мыши пользователем или двойное нажатие `Esc` немедленно останавливает цикл агента и возвращает контроль человеку.
-* **Подтверждение критических действий:** Операции удаления файлов, выполнения системных команд в терминале и отправки сообщений требуют ручного подтверждения перед исполнением.
-* **Конфиденциальность:** Кадры видеопотока экрана и аудиопоток с микрофона обрабатываются в оперативной памяти в реальном времени и не сохраняются на диск без явного запроса пользователя.
+Модель предлагает действия, но не получает прямого неограниченного доступа к операционной системе.
 
 ---
 
-## Лицензия
+## Testing & Evaluations
 
-Проект распространяется на условиях лицензии [MIT](LICENSE).
+Качество приложения оценивается с помощью автоматизированных тестов и AI Evaluations.
+
+Основные метрики:
+
+- Tool Calling Accuracy.
+- Structured Output Validity.
+- Agent Task Success Rate.
+- RAG Recall@K.
+- Answer Groundedness.
+- Computer Use Success Rate.
+- Time to First Token (TTFT).
+- Tokens per Second.
+- End-to-End Latency.
+- GPU / VRAM Usage.
+
+---
+
+## Development Environment
+
+Текущая инфраструктура для разработки и тестирования:
+
+| Компонент | Характеристика |
+|---|---|
+| GPU | NVIDIA RTX A5000 — 24 GB VRAM |
+| CPU | AMD Ryzen 9 7950X |
+| RAM | 128 GB |
+| Server OS | Linux |
+| Client OS | Windows |
+| Inference Runtime | Ollama |
+| Infrastructure | Docker |
+| Remote Access | Tailscale |
+
+---
+
+## Roadmap
+
+### Phase 1 — Core Backend
+
+- [ ] FastAPI и интеграция с Ollama.
+- [ ] Provider abstraction и OpenRouter.
+- [ ] Structured Outputs и потоковый текстовый чат.
+- [ ] Unit и integration tests.
+
+### Phase 2 — Desktop & Multimodal Chat
+
+- [ ] PyQt6 desktop application.
+- [ ] PostgreSQL и история диалогов.
+- [ ] Анализ изображений.
+- [ ] Speech-to-Text и Text-to-Speech.
+- [ ] Обработка видео.
+
+### Phase 3 — Agent Harness
+
+- [ ] Собственный агентский цикл.
+- [ ] Native Tool Calling.
+- [ ] Управление контекстом и состоянием.
+- [ ] Human-in-the-loop.
+- [ ] Agent Evaluations.
+
+### Phase 4 — Document RAG
+
+- [ ] Парсинг и индексация документов.
+- [ ] Embeddings и pgvector.
+- [ ] Semantic и hybrid search.
+- [ ] Ответы со ссылками на источники.
+- [ ] Retrieval Evaluations.
+
+### Phase 5 — Computer Use
+
+- [ ] Захват и анализ экрана.
+- [ ] Управление мышью и клавиатурой.
+- [ ] WebSocket-сессии.
+- [ ] Safety Guard и подтверждение действий.
+
+### Phase 6 — Skydive-inspired Mode
+
+- [ ] Адаптивный захват экрана.
+- [ ] Потоковое голосовое взаимодействие.
+- [ ] Экранный оверлей и визуальные подсказки.
+- [ ] Observe / Guide / Act modes.
+- [ ] Оптимизация задержек и WebRTC.
+
+### Phase 7 — Production & Scaling
+
+- [ ] Authentication и multi-user isolation.
+- [ ] Redis и background workers.
+- [ ] Docker deployment.
+- [ ] CI/CD и observability.
+- [ ] Load testing.
+- [ ] Public demo.
+
+---
+
+## License
+
+Проект распространяется на условиях [MIT License](LICENSE).
+
+Сторонние модели и библиотеки регулируются собственными лицензиями.
