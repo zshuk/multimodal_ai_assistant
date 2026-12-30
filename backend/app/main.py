@@ -1,29 +1,25 @@
-import os
-
-from dotenv import load_dotenv
 from openai import OpenAI
 
-load_dotenv()
-
 client = OpenAI(
-    base_url=os.getenv("AI_BASE_URL"),
-    api_key=os.getenv("AI_API_KEY"),
-    timeout=120
+    base_url = "http://ml:11434/v1",
+    api_key="ollama"
 )
 
-response = client.chat.completions.create(
-    model=os.getenv("AI_MODEL"),
-    messages=[
-        {
-            "role": "system",
-            "content": "Ты полезный AI-ассистент."
-        },
+MODEL = "qwen3.5:9b"
+SYSTEM = "Ты полезный AI-ассистент, и даешь очень краткие ответы"
+
+
+
+response = client.responses.create(
+    model = MODEL,
+    instructions= SYSTEM,
+    input=[
         {
             "role": "user",
-            "content": "Объясни, что такое embeddings."
+            "content": "Кто ты такой?"
         }
     ],
-    max_tokens=300
+    max_output_tokens=2000
 )
 
-print(response.choices[0].message.content)
+print(response.output_text)
